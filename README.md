@@ -1,84 +1,94 @@
 ﻿# Gmail MCP Server
 
-A local Windows-first Python MCP server for Gmail that reads unread emails and creates correctly threaded Gmail draft replies.
+A Windows-first Python MCP server for Gmail that reads unread emails and creates correctly threaded draft replies using the Gmail API, OAuth 2.0 Desktop credentials, and local stdio transport.
 
----
+## Overview
 
-## Summary
-
-This project implements a local Python MCP server for Gmail and includes Claude Desktop-compatible configuration for local stdio integration on Windows.
+This project implements a local Model Context Protocol server for Gmail with Python 3.11 and the official MCP Python SDK using FastMCP.
 
 It exposes two focused tools:
 
 - `get_unread_emails`
 - `create_draft_reply`
 
-The server uses:
+The server is designed for local Windows development and Claude Desktop-compatible MCP configuration. It is verified locally through Gmail OAuth, direct Python smoke testing, manual stdio server startup, and Claude Desktop configuration pickup through `main.log`.
 
-- Python 3.11
-- the official MCP Python SDK with FastMCP
-- Gmail API
-- Google OAuth 2.0 Desktop App credentials
-- local stdio MCP transport
-- Claude Desktop-compatible configuration on Windows
+## What this project demonstrates
 
-> Note  
-> The local server, Gmail OAuth flow, smoke test, manual stdio startup, Claude Desktop config presence, and Claude log launch attempt are fully verifiable on a Free plan. Claude Desktop in-chat MCP tool execution may require a higher Claude plan, so this repository treats Claude Desktop as a configuration target rather than a required runtime verification target on Free.
+- MCP server implementation with Python and FastMCP
+- Gmail API integration with OAuth 2.0 Desktop App credentials
+- correctly threaded Gmail draft reply creation
+- Windows-first local developer workflow
+- Claude Desktop local MCP configuration on Windows
+- practical verification of a local MCP server independent of hosted execution constraints
 
----
+The key implementation detail is Gmail threading correctness. Draft replies are created using the original Gmail `threadId`, RFC `Message-ID`, `In-Reply-To`, `References`, and matching subject so that the resulting draft remains attached to the correct conversation.
 
-## Features
-
-- Read unread Gmail emails from the authenticated mailbox
-- Return:
-  - sender
-  - subject
-  - snippet
-  - plain-text body text
-  - Gmail message ID
-  - Gmail thread ID
-- Create Gmail draft replies
-- Preserve Gmail threading using:
-  - `threadId`
-  - `In-Reply-To`
-  - `References`
-  - matching subject
-- Run locally on Windows with Python 3.11
-- Provide Claude Desktop-compatible MCP over stdio configuration on Windows
-- Keep secrets and tokens out of Git
-
----
-
-## Architecture overview
-
-### Stack
+## Tech stack
 
 - Python 3.11
 - MCP Python SDK with FastMCP
 - Gmail API
 - Google OAuth 2.0 Desktop App credentials
-- local stdio MCP server
-- Claude Desktop-compatible local configuration
+- local stdio MCP transport
+- Claude Desktop-compatible Windows configuration
+
+## MCP tools
+
+### `get_unread_emails(limit: int = 10)`
+
+Reads unread Gmail messages from the authenticated mailbox and returns structured message data including:
+
+- `message_id`
+- `thread_id`
+- `sender`
+- `subject`
+- `snippet`
+- `body_text`
+- `internal_date`
+
+### `create_draft_reply(reply_body: str, original_message_id: str | None = None, thread_id: str | None = None)`
+
+Creates a correctly threaded Gmail draft reply.
+
+Accepted inputs:
+
+- `original_message_id`
+- `thread_id`
+
+Returned metadata includes:
+
+- `status`
+- `draft_id`
+- `draft_message_id`
+- `thread_id`
+- `reply_to`
+- `subject`
+- `source_message_id`
+- `in_reply_to`
+- `references`
+
+## Architecture
 
 ### Runtime flow
 
-1. The local Python MCP server exposes Gmail operations as MCP tools.
-2. The Gmail client loads or refreshes local OAuth credentials.
-3. The server calls Gmail API endpoints on behalf of the authenticated user.
-4. The server can be run and verified directly from PowerShell.
-5. Claude Desktop can be configured to launch the server through `claude_desktop_config.json`.
+1. The local MCP server exposes Gmail operations as MCP tools.
+2. OAuth credentials are loaded from local token storage or refreshed when needed.
+3. Gmail API calls are executed on behalf of the authenticated user.
+4. The server runs over stdio for local MCP compatibility.
+5. Claude Desktop can be configured to launch the server locally on Windows.
 
-### Gmail threading model
+### Thread-safe draft creation
 
-To keep a reply draft attached to the correct Gmail conversation, the implementation uses:
+To create correctly threaded Gmail draft replies, the implementation uses:
 
-- the source email's `threadId`
-- the source email's RFC `Message-ID`
+- Gmail `threadId`
+- original RFC `Message-ID`
 - `In-Reply-To`
 - `References`
-- the original subject
+- matching subject
 
----
+This avoids creating detached drafts that appear as new conversations instead of replies.
 
 ## Project structure
 
@@ -105,47 +115,22 @@ gmail-mcp-server/
 │   └── token.json
 └── docs/
     └── screenshots/
-        ├── 01-vscode-project-structure.png
-        ├── 02-terminal-dependency-install.png
-        ├── 03-google-cloud-gmail-api-enabled.png
-        ├── 04-google-oauth-client-config.png
-        ├── 05-claude-desktop-config.png
-        ├── 06-mcp-server-running.png
-        ├── 07-smoke-test-success.png
-        ├── 08-claude-log-launch-attempt.png
-        ├── 09-token-json-created.png
-        ├── 10-github-repo-main-page.png
-        └── 11-github-readme-rendered.png
 ````
 
----
+## Local setup
 
-## Prerequisites
-
-You need:
+### Prerequisites
 
 * Windows
 * Python 3.11
 * Git
 * Visual Studio Code
-* Claude Desktop
 * a Gmail account
-* a Google Cloud project
-* Gmail API enabled in that project
-* an OAuth consent screen configured
-* OAuth 2.0 Desktop App credentials downloaded as JSON
+* a Google Cloud project with Gmail API enabled
+* OAuth 2.0 Desktop App credentials
+* Claude Desktop for local MCP configuration
 
----
-
-## Setup
-
-All PowerShell commands below run from:
-
-```powershell
-D:\Projects\gmail-mcp-server
-```
-
-### 1. Create and activate the virtual environment
+### Create and activate the virtual environment
 
 ```powershell
 Set-Location D:\Projects\gmail-mcp-server
@@ -160,7 +145,7 @@ Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
 .\.venv\Scripts\Activate.ps1
 ```
 
-### 2. Install dependencies
+### Install dependencies
 
 ```powershell
 Set-Location D:\Projects\gmail-mcp-server
@@ -170,18 +155,14 @@ pip install -r requirements.txt
 pip install -e .
 ```
 
-### 3. Create the runtime environment file
+### Create the runtime environment file
 
 ```powershell
 Set-Location D:\Projects\gmail-mcp-server
 Copy-Item .env.example .env -Force
 ```
 
----
-
-## Environment variables
-
-`.env.example`
+### Environment variables
 
 ```env
 GOOGLE_CLIENT_SECRET_PATH=D:\Projects\gmail-mcp-server\secrets\credentials.json
@@ -191,32 +172,25 @@ DEFAULT_UNREAD_LIMIT=10
 LOG_LEVEL=INFO
 ```
 
----
+## Gmail API configuration
 
-## Gmail API setup summary
-
-1. Create a Google Cloud project named `gmail-mcp-server`
+1. Create a Google Cloud project
 2. Enable the Gmail API
 3. Configure the OAuth consent screen
 4. Add these scopes:
 
    * `https://www.googleapis.com/auth/gmail.readonly`
    * `https://www.googleapis.com/auth/gmail.compose`
-5. Create an OAuth client with:
+5. Create an OAuth client with application type `Desktop app`
+6. Save the downloaded client JSON as:
 
-   * Application type: `Desktop app`
-   * Name: `gmail-mcp-server-desktop`
-6. Save the downloaded JSON as:
-
-```powershell
+```text
 D:\Projects\gmail-mcp-server\secrets\credentials.json
 ```
 
-Important note: if the OAuth app is still in Testing with an External user type, refresh tokens can expire after several days. If that happens, delete `secrets\token.json` and authenticate again.
+## Authentication
 
----
-
-## Authenticate with Gmail
+Run:
 
 ```powershell
 Set-Location D:\Projects\gmail-mcp-server
@@ -224,18 +198,15 @@ Set-Location D:\Projects\gmail-mcp-server
 python .\authenticate.py
 ```
 
-What happens:
+This opens a browser-based Gmail OAuth flow and saves the token at:
 
-* a browser window opens
-* you sign in to Gmail
-* you approve the requested scopes
-* the token is stored at `D:\Projects\gmail-mcp-server\secrets\token.json`
+```text
+D:\Projects\gmail-mcp-server\secrets\token.json
+```
 
-Do not press Ctrl + C during the normal browser OAuth flow. Press Ctrl + C only if it is clearly stuck and no browser window appears.
+Do not press Ctrl + C during normal browser authentication. Press Ctrl + C only if the process is clearly stuck and no browser window appears.
 
----
-
-## Local verification
+## Verification
 
 ### Verify OAuth token creation
 
@@ -249,7 +220,7 @@ Expected result:
 True
 ```
 
-### Verify unread retrieval through Python
+### Verify Gmail read access
 
 ```powershell
 Set-Location D:\Projects\gmail-mcp-server
@@ -260,18 +231,11 @@ python .\smoke_test.py
 Expected result:
 
 * valid JSON output
-* `count`
-* `emails`
-* each email object includes:
+* unread message count
+* structured email objects
+* no exception
 
-  * `message_id`
-  * `thread_id`
-  * `sender`
-  * `subject`
-  * `snippet`
-  * `body_text`
-
-### Verify manual MCP server startup
+### Verify MCP server startup
 
 ```powershell
 Set-Location D:\Projects\gmail-mcp-server
@@ -283,29 +247,25 @@ Expected result:
 
 * startup log appears
 * no immediate traceback
-* the process blocks
+* the process blocks normally as a stdio server
 
-This is a blocking stdio MCP server.
-
-After confirming it has started normally, press:
+After confirming startup, press:
 
 ```text
 Ctrl + C
 ```
 
-to stop it.
+to stop the server.
 
----
+## Claude Desktop integration
 
-## Claude Desktop configuration
-
-On Windows, the Claude Desktop config file is:
+On Windows, Claude Desktop MCP configuration is stored at:
 
 ```powershell
 $env:APPDATA\Claude\claude_desktop_config.json
 ```
 
-Example config block:
+Example server entry:
 
 ```json
 {
@@ -323,221 +283,93 @@ Example config block:
 }
 ```
 
-Important: if your existing config already contains a `preferences` block, keep it. Do not remove it.
+If your existing Claude config already contains a `preferences` block, keep it.
 
-After saving the config:
-
-1. fully quit Claude Desktop
-2. reopen Claude Desktop
-
-### Free-plan verification model
-
-On a Free Claude plan, this repository treats Claude Desktop as a configuration target, not a required end-to-end runtime verifier.
-
-Successful verification on Free is:
-
-* Gmail OAuth succeeds
-* `smoke_test.py` succeeds
-* `run_server.py` starts successfully over stdio
-* Claude config file is present and valid
-* Claude `main.log` shows launch attempt for `gmail-mcp-server`
-
-If Claude still cannot execute MCP tools in chat on Free, that is treated as a client-plan limitation rather than a server implementation failure.
-
----
-
-## Evidence to verify Claude config pickup
+### Verify Claude Desktop config pickup
 
 ```powershell
 Get-Content "$env:APPDATA\Claude\logs\main.log" -Tail 120
 Select-String -Path "$env:APPDATA\Claude\logs\main.log" -Pattern "gmail-mcp-server","Launching MCP Server"
 ```
 
-Expected log evidence includes:
+Expected evidence includes:
 
 * `MCP Server connection requested for: gmail-mcp-server`
 * `Launching MCP Server: gmail-mcp-server`
 
----
+### Example Claude prompts
 
-## MCP tools
+These are representative prompts for local MCP usage once the server is configured:
 
-### `get_unread_emails(limit: int = 10)`
+```text
+Read my 5 unread emails and summarize the sender, subject, and key message.
+```
 
-Returns unread Gmail emails.
+```text
+Create a draft reply to the unread email from John saying: Thanks for the update. I will review this today and respond with next steps.
+```
 
-Returned fields:
+```text
+Reply to the latest message in this thread with: Thanks — this looks good to me. Please go ahead.
+```
 
-* `message_id`
-* `thread_id`
-* `sender`
-* `subject`
-* `snippet`
-* `body_text`
-* `internal_date`
+### Verification note
 
-### `create_draft_reply(reply_body: str, original_message_id: str | None = None, thread_id: str | None = None)`
+This repository accurately documents:
 
-Creates a correctly threaded Gmail draft reply.
+* local Gmail OAuth success
+* Python smoke test success
+* manual stdio server startup success
+* Claude Desktop configuration presence
+* Claude `main.log` launch-attempt evidence
 
-Provide either:
-
-* `original_message_id`
-* `thread_id`
-
-Returned fields:
-
-* `status`
-* `draft_id`
-* `draft_message_id`
-* `thread_id`
-* `reply_to`
-* `subject`
-* `source_message_id`
-* `in_reply_to`
-* `references`
-
----
+If Claude Desktop cannot execute MCP tools in-chat on a Free plan, that is a client-plan limitation rather than a server implementation failure. For that reason, this README documents Claude Desktop compatibility and local verification without overstating in-chat execution results that were not directly captured.
 
 ## Screenshots
 
-Store screenshots in:
+### Project structure
 
-```text
-docs/screenshots/
-```
+![VS Code project structure](docs/screenshots/01-vscode-project-structure.png)
 
-Expected screenshot set:
+### Dependency installation
 
-* `01-vscode-project-structure.png`
-* `02-terminal-dependency-install.png`
-* `03-google-cloud-gmail-api-enabled.png`
-* `04-google-oauth-client-config.png`
-* `05-claude-desktop-config.png`
-* `06-mcp-server-running.png`
-* `07-smoke-test-success.png`
-* `08-claude-log-launch-attempt.png`
-* `09-token-json-created.png`
-* `10-github-repo-main-page.png`
-* `11-github-readme-rendered.png`
+![Terminal dependency installation](docs/screenshots/02-terminal-dependency-install.png)
 
-Do not use these obsolete screenshots:
+### Gmail API enabled
 
-* `07-claude-read-unread-emails.png`
-* `08-claude-create-draft-reply.png`
-* `09-gmail-threaded-draft.png`
+![Google Cloud Gmail API enabled](docs/screenshots/03-google-cloud-gmail-api-enabled.png)
 
-Before committing screenshots, redact anything sensitive.
+### OAuth Desktop app client
 
----
+![Google OAuth client configuration](docs/screenshots/04-google-oauth-client-config.png)
 
-## Troubleshooting
+### Claude Desktop MCP config
 
-### Claude Desktop does not detect the server
+![Claude Desktop config](docs/screenshots/05-claude-desktop-config.png)
 
-Check:
+### MCP server startup
 
-* `%APPDATA%\Claude\claude_desktop_config.json`
-* JSON syntax
-* Python executable path
-* `run_server.py` path
+![MCP server running locally](docs/screenshots/06-mcp-server-running.png)
 
-Then fully quit Claude Desktop and reopen it.
+### Smoke test success
 
-### JSON parse error or BOM issue
+![Smoke test success](docs/screenshots/07-smoke-test-success.png)
 
-If Claude reports config parse issues, rewrite the file as UTF-8 without BOM.
+### Claude log launch attempt
 
-### `spawn ... ENOENT`
+![Claude log launch attempt](docs/screenshots/08-claude-log-launch-attempt.png)
 
-This usually means the configured executable path is wrong.
+### OAuth token creation
 
-Verify:
+![Token file created](docs/screenshots/09-token-json-created.png)
 
-```powershell
-Test-Path D:\Projects\gmail-mcp-server\.venv\Scripts\python.exe
-Test-Path D:\Projects\gmail-mcp-server\run_server.py
-```
+### GitHub repository page
 
-### OAuth token missing
+![GitHub repository main page](docs/screenshots/10-github-repo-main-page.png)
 
-```powershell
-Set-Location D:\Projects\gmail-mcp-server
-.\.venv\Scripts\Activate.ps1
-python .\authenticate.py
-```
+### GitHub rendered README
 
-### Scope changes are not taking effect
-
-```powershell
-Remove-Item D:\Projects\gmail-mcp-server\secrets\token.json -Force
-Set-Location D:\Projects\gmail-mcp-server
-.\.venv\Scripts\Activate.ps1
-python .\authenticate.py
-```
-
-### Module import error
-
-```powershell
-Set-Location D:\Projects\gmail-mcp-server
-.\.venv\Scripts\Activate.ps1
-pip install -e .
-```
-
-### Claude Free plan cannot execute tools in chat
-
-If:
-
-* config is valid
-* `main.log` shows launch attempt
-* `smoke_test.py` succeeds
-* `run_server.py` starts successfully
-
-but Claude still cannot use the tools in chat, treat that as a plan limitation rather than a project failure.
-
----
-
-## Git and GitHub
-
-### Initialize Git
-
-```powershell
-Set-Location D:\Projects\gmail-mcp-server
-git init
-git branch -M main
-git status
-```
-
-### Before committing
-
-Confirm these are not tracked:
-
-* `.env`
-* `secrets\credentials.json`
-* `secrets\token.json`
-* `.venv\`
-
-### First commit
-
-```powershell
-Set-Location D:\Projects\gmail-mcp-server
-git add .
-git status
-git commit -m "Create initial Git baseline and Free-plan verification docs"
-```
-
-### Push to GitHub
-
-After creating the empty GitHub repository:
-
-```powershell
-Set-Location D:\Projects\gmail-mcp-server
-$RepoUrl = Read-Host "Paste the HTTPS URL of the empty GitHub repository"
-git remote add origin $RepoUrl
-git push -u origin main
-```
-
----
+![GitHub rendered README](docs/screenshots/11-github-readme-rendered.png)
 
 ## Security notes
 
@@ -545,12 +377,20 @@ git push -u origin main
 * Never commit `secrets/credentials.json`
 * Never commit `secrets/token.json`
 * Never publish token contents or credential contents in screenshots
-* Redact private email subjects, bodies, addresses, or local machine details where needed
+* Redact mailbox-sensitive data before publishing screenshots
 
----
+## Stretch goal direction
+
+A natural extension is adding external or local reply context to improve draft quality, for example:
+
+* a local style guide
+* reusable reply templates
+* a lightweight knowledge folder for organization-specific context
+
+This keeps the Gmail integration focused while making generated draft content more useful and more tailored.
 
 ## License
 
 This project is licensed under the MIT License.
 
-See `LICENSE` for the full text.
+See the [LICENSE](./LICENSE) file for full details.
